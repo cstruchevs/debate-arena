@@ -1,0 +1,68 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  nickname  String   @unique
+  password  String
+  createdAt DateTime @default(now())
+
+  roomsAsPlayer1 Room[]    @relation("Player1")
+  roomsAsPlayer2 Room[]    @relation("Player2")
+  messages       Message[]
+  votes          Vote[]    @relation("Voter")
+}
+
+model Room {
+  id        String     @id @default(uuid())
+  status    RoomStatus @default(WAITING)
+  topicId   Int
+  createdAt DateTime   @default(now())
+
+  player1Id String
+  player1   User   @relation("Player1", fields: [player1Id], references: [id])
+
+  player2Id String?
+  player2   User?   @relation("Player2", fields: [player2Id], references: [id])
+
+  messages Message[]
+  votes    Vote[]
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  content   String
+  createdAt DateTime @default(now())
+
+  roomId String
+  room   Room   @relation(fields: [roomId], references: [id])
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+}
+
+model Vote {
+  id       String @id @default(uuid())
+  winnerId String
+
+  roomId String
+  room   Room   @relation(fields: [roomId], references: [id])
+
+  voterId String
+  voter   User   @relation("Voter", fields: [voterId], references: [id])
+
+  @@unique([roomId, voterId])
+}
+
+enum RoomStatus {
+  WAITING
+  ACTIVE
+  JUDGING
+  FINISHED
+}
