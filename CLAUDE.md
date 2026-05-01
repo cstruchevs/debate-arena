@@ -32,7 +32,7 @@ System is built as a full-stack event-driven application with realtime communica
 ## Backend
 - NestJS (TypeScript)
 - Prisma
-- PostgreSQL
+- PostgreSQL (Dbeaver for now)
 - Redis
 - Socket.io Gateway (WebSockets)
 - BullMQ (job queue)
@@ -50,3 +50,4 @@ System is built as a full-stack event-driven application with realtime communica
 
 # 🏗 System Architecture
 
+- Don't write short variables, DON'T do tabs.map((t) => t.text), DO INSTEAD tabs.map((tab) => tab.text)
