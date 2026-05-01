@@ -24,29 +24,14 @@ export default function App() {
       {/* Header */}
       <header className="flex items-center justify-between px-6 py-3 border-b border-border shrink-0">
         <div className="flex items-center gap-3">
-          <div
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-sm"
-            style={{
-              background: 'linear-gradient(135deg, #7c3aed, #22c55e)',
-              boxShadow: '0 0 20px rgba(124, 58, 237, 0.4)',
-            }}
-          >
-            ⚔
-          </div>
-          <div>
+          <div className='flex gap-1'>
             <span className="text-sm font-bold tracking-tight text-white">Debate</span>
-            <span className="text-sm font-bold tracking-tight text-purple">Arena</span>
+            <span className="text-sm font-bold tracking-tight text-purple">SURVIVAL</span>
+            <span className='text-sm font-bold tracking-tight text-white'>
+              Arena
+            </span>
           </div>
-          <span
-            className="text-[10px] font-medium px-2 py-0.5 rounded-full border"
-            style={{
-              color: '#22c55e',
-              borderColor: 'rgba(34, 197, 94, 0.3)',
-              backgroundColor: 'rgba(34, 197, 94, 0.05)',
-            }}
-          >
-            SURVIVAL
-          </span>
+
         </div>
 
         <nav className="flex items-center gap-2">
@@ -188,12 +173,14 @@ function LandingState({ onEnter }: { onEnter: () => void }) {
       >
         {[
           { icon: '⚔️', title: '1v1 Battles', desc: 'Challenge any player by nickname' },
-          { icon: '🤖', title: 'AI Judged', desc: 'Claude decides who survives' },
+          { icon: '🤖', title: 'AI Judged', desc: 'AI decides who survives' },
           { icon: '💀', title: 'Survival Mode', desc: 'Lose HP with every weak argument' },
         ].map((f) => (
           <div key={f.title} className="rounded-xl p-4 border border-border bg-dark">
-            <div className="text-xl mb-2">{f.icon}</div>
-            <div className="text-xs font-semibold text-white mb-1">{f.title}</div>
+            <div className='flex gap-2 items-center'>
+              <div className="text-xl mb-2">{f.icon}</div>
+              <div className="text-xs font-semibold text-white mb-1">{f.title}</div>
+            </div>
             <div className="text-[11px] text-gray">{f.desc}</div>
           </div>
         ))}

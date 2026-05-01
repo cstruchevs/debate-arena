@@ -13,13 +13,12 @@ type Tab = 'login' | 'signup'
 
 export function AuthModal({ onClose }: Props) {
   const [tab, setTab] = useState<Tab>('login')
-  const [email, setEmail] = useState('')
-  const [nickname, setNickname] = useState('')
+  const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
   const setUser = useAuthStore((s) => s.setUser)
 
   const handleSubmit = () => {
-    setUser({ id: '1', nickname: nickname || 'Player1', email }, 'stub-token')
+    setUser({ id: '1', nickname: login }, 'stub-token')
     onClose()
   }
 
@@ -50,29 +49,21 @@ export function AuthModal({ onClose }: Props) {
         onSubmit={(e) => { e.preventDefault(); handleSubmit() }}
         className="space-y-3"
       >
-        <AnimatePresence>
-          {tab === 'signup' && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden"
-            >
-              <Input
-                placeholder="Nickname"
-                value={nickname}
-                onChange={setNickname}
-              />
-            </motion.div>
-          )}
+        <AnimatePresence initial={false}>
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.15 }}
+          >
+            <Input
+              placeholder={tab === 'signup' ? 'Choose a nickname' : 'Your nickname'}
+              value={login}
+              onChange={setLogin}
+              autoFocus
+            />
+          </motion.div>
         </AnimatePresence>
-
-        <Input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={setEmail}
-        />
 
         <Input
           type="password"
@@ -87,6 +78,7 @@ export function AuthModal({ onClose }: Props) {
           size="md"
           fullWidth
           className="mt-1"
+          disabled={!login.trim() || !password.trim()}
         >
           {tab === 'login' ? 'Enter Arena' : 'Join Arena'}
         </Button>
