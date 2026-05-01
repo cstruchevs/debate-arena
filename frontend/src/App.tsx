@@ -6,6 +6,7 @@ import { AuthModal } from './components/AuthModal'
 import { InviteModal } from './components/InviteModal'
 import { JoinRoomModal } from './components/JoinRoomModal'
 import { DebateArena } from './components/DebateArena'
+import { Button } from './components/ui/Button'
 
 export default function App() {
   const [showAuth, setShowAuth] = useState(false)
@@ -59,41 +60,30 @@ export default function App() {
                 <span className="text-xs text-off-white font-medium">@{user?.nickname}</span>
               </div>
 
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
+              <Button
+                variant="primary-green"
+                size="sm"
                 onClick={() => setShowInvite(true)}
-                className="px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer"
-                style={{
-                  background: 'linear-gradient(135deg, #22c55e, #4ade80)',
-                  color: '#0a0a0a',
-                  boxShadow: '0 2px 12px rgba(34, 197, 94, 0.3)',
-                }}
               >
                 + Challenge
-              </motion.button>
+              </Button>
 
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={logout}
-                className="px-3 py-1.5 text-xs text-gray hover:text-white rounded-lg hover:bg-surface transition-colors cursor-pointer"
               >
                 Leave
-              </button>
+              </Button>
             </>
           ) : (
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
+            <Button
+              variant="primary-purple"
+              size="sm"
               onClick={() => setShowAuth(true)}
-              className="px-4 py-1.5 text-xs font-semibold rounded-lg cursor-pointer"
-              style={{
-                background: 'linear-gradient(135deg, #7c3aed, #9d5cf6)',
-                color: '#fff',
-                boxShadow: '0 2px 12px rgba(124, 58, 237, 0.3)',
-              }}
             >
               Enter Arena
-            </motion.button>
+            </Button>
           )}
         </nav>
       </header>
@@ -130,7 +120,6 @@ export default function App() {
 function LandingState({ onEnter }: { onEnter: () => void }) {
   return (
     <div className="flex flex-col items-center justify-center h-full gap-8 px-4 relative">
-      {/* Glow orbs */}
       <div
         className="absolute top-1/3 left-1/4 w-64 h-64 rounded-full pointer-events-none"
         style={{
@@ -186,22 +175,11 @@ function LandingState({ onEnter }: { onEnter: () => void }) {
           Face ridiculous survival scenarios. Argue your way out. Let AI decide who lives.
         </p>
 
-        <motion.button
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-          onClick={onEnter}
-          className="px-8 py-3 rounded-xl text-sm font-bold cursor-pointer"
-          style={{
-            background: 'linear-gradient(135deg, #7c3aed, #22c55e)',
-            color: '#fff',
-            boxShadow: '0 4px 30px rgba(124, 58, 237, 0.35)',
-          }}
-        >
+        <Button variant="primary-purple" size="lg" onClick={onEnter}>
           Enter the Arena
-        </motion.button>
+        </Button>
       </motion.div>
 
-      {/* Feature cards */}
       <motion.div
         initial={{ opacity: 0, y: 30 }}
         animate={{ opacity: 1, y: 0 }}
@@ -213,10 +191,7 @@ function LandingState({ onEnter }: { onEnter: () => void }) {
           { icon: '🤖', title: 'AI Judged', desc: 'Claude decides who survives' },
           { icon: '💀', title: 'Survival Mode', desc: 'Lose HP with every weak argument' },
         ].map((f) => (
-          <div
-            key={f.title}
-            className="rounded-xl p-4 border border-border bg-dark"
-          >
+          <div key={f.title} className="rounded-xl p-4 border border-border bg-dark">
             <div className="text-xl mb-2">{f.icon}</div>
             <div className="text-xs font-semibold text-white mb-1">{f.title}</div>
             <div className="text-[11px] text-gray">{f.desc}</div>

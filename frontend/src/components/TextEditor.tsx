@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion'
 import { useDebateStore } from '../store/debateStore'
+import { Button } from './ui/Button'
 
 interface Props {
   side: 'left' | 'right'
@@ -34,19 +35,14 @@ export function TextEditor({ side, nickname, isOwn, opponentTyping }: Props) {
         </div>
 
         {isOwn ? (
-          <motion.button
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
+          <Button
+            variant="ghost"
+            size="sm"
             disabled={!myDraft.trim()}
-            className="text-xs px-3 py-1.5 rounded-md font-medium transition-all disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-            style={{
-              backgroundColor: myDraft.trim() ? accentColor : 'transparent',
-              border: `1px solid ${accentColor}`,
-              color: myDraft.trim() ? '#fff' : accentColor,
-            }}
+            style={{ borderColor: accentColor, color: myDraft.trim() ? '#fff' : accentColor }}
           >
             Submit
-          </motion.button>
+          </Button>
         ) : opponentTyping ? (
           <div className="flex items-center gap-1">
             {[0, 1, 2].map((i) => (
