@@ -43,6 +43,6 @@ export class AuthService {
 
   private buildTokenResponse(userId: string, nickname: string) {
     const token = this.jwtService.sign({ sub: userId, nickname });
-    return { access_token: token, nickname };
+    return { access_token: token, id: userId, nickname };
   }
 }

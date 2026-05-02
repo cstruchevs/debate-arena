@@ -36,7 +36,10 @@ interface SendMessagePayload {
 }
 
 @WebSocketGateway({
-  cors: { origin: '*', credentials: true },
+  cors: {
+    origin: ['http://localhost:5173', 'http://localhost:5174'],
+    credentials: true,
+  },
   namespace: '/',
 })
 export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
@@ -89,6 +92,7 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const room = await this.roomsService.create(client.user.sub, {
       topicId: payload.topicId,
     });
+    await client.join(room.id);
 
     this.server.emit(`invite:${targetUser.id}`, {
       roomId: room.id,
@@ -148,6 +152,35 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   @UseGuards(WsJwtGuard)
+  @UseGuards(WsJwtGuard)
+  @SubscribeMessage('leave-room')
+  async handleLeaveRoom(
+    @ConnectedSocket() client: AuthenticatedSocket,
+    @MessageBody() payload: JoinRoomPayload,
+  ) {
+    client.to(payload.roomId).emit('opponent-left', { nickname: client.user.nickname });
+    await client.leave(payload.roomId);
+    return { left: true };
+  }
+
+  @UseGuards(WsJwtGuard)
+  @SubscribeMessage('start-game')
+  handleStartGame(
+    @MessageBody() payload: JoinRoomPayload,
+  ) {
+    this.server.to(payload.roomId).emit('game-started');
+    return { started: true };
+  }
+
+  @UseGuards(WsJwtGuard)
+  @SubscribeMessage('change-topic')
+  handleChangeTopic(
+    @MessageBody() payload: { roomId: string; topicId: number },
+  ) {
+    this.server.to(payload.roomId).emit('topic-changed', { topicId: payload.topicId });
+    return { topicId: payload.topicId };
+  }
+
   @SubscribeMessage('subscribe-room')
   async handleSubscribeRoom(
     @ConnectedSocket() client: AuthenticatedSocket,
