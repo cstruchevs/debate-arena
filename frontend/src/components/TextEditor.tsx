@@ -1,89 +1,109 @@
 import { motion } from 'framer-motion'
 import { useDebateStore } from '../store/debateStore'
-import { Button } from './ui/Button'
 
 interface Props {
-  side: 'left' | 'right'
   nickname: string
   isOwn: boolean
-  opponentTyping?: boolean
+  gameStarted: boolean
+  roundSubmitted: boolean
 }
 
-export function TextEditor({ side, nickname, isOwn, opponentTyping }: Props) {
+export function TextEditor({ nickname, isOwn, gameStarted, roundSubmitted }: Props) {
   const myDraft = useDebateStore((s) => s.myDraft)
   const setMyDraft = useDebateStore((s) => s.setMyDraft)
-  const isLeft = side === 'left'
-  const accentColor = isLeft ? '#7c3aed' : '#22c55e'
-  const glowColor = isLeft ? 'rgba(124, 58, 237, 0.15)' : 'rgba(34, 197, 94, 0.15)'
+
+  const accentColor = isOwn ? '#7c3aed' : '#22c55e'
+  const glowColor = isOwn ? 'rgba(124, 58, 237, 0.15)' : 'rgba(34, 197, 94, 0.15)'
+
+  const isEditable = isOwn && gameStarted && !roundSubmitted
 
   return (
     <div className="flex flex-col h-full gap-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div
-            className="w-2 h-2 rounded-full"
-            style={{ backgroundColor: accentColor, boxShadow: `0 0 8px ${glowColor}` }}
-          />
-          <span className="text-xs font-medium text-gray uppercase tracking-widest">
-            {nickname}
+      <div className="flex items-center gap-2">
+        <div
+          className="w-2 h-2 rounded-full"
+          style={{ backgroundColor: accentColor, boxShadow: `0 0 8px ${glowColor}` }}
+        />
+        <span className="text-xs font-medium text-gray uppercase tracking-widest">
+          {nickname}
+        </span>
+        {isOwn && (
+          <span className="text-[10px] text-muted border border-border rounded px-1.5 py-0.5">
+            you
           </span>
-          {isOwn && (
-            <span className="text-[10px] text-muted border border-border rounded px-1.5 py-0.5">
-              you
-            </span>
-          )}
-        </div>
-
-        {isOwn ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!myDraft.trim()}
-            style={{ borderColor: accentColor, color: myDraft.trim() ? '#fff' : accentColor }}
+        )}
+        {!isOwn && roundSubmitted && (
+          <motion.span
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="text-[10px] text-green border border-green/20 rounded px-1.5 py-0.5"
           >
-            Submit
-          </Button>
-        ) : opponentTyping ? (
-          <div className="flex items-center gap-1">
-            {[0, 1, 2].map((i) => (
-              <motion.div
-                key={i}
-                className="w-1 h-1 rounded-full"
-                style={{ backgroundColor: accentColor }}
-                animate={{ opacity: [0.3, 1, 0.3] }}
-                transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }}
-              />
-            ))}
-          </div>
-        ) : null}
-      </div>
-
-      <div
-        className="flex-1 relative rounded-xl border border-border transition-colors overflow-hidden"
-        style={{ background: '#111111' }}
-      >
-        {isOwn ? (
-          <textarea
-            value={myDraft}
-            onChange={(e) => setMyDraft(e.target.value)}
-            placeholder="Type your survival strategy..."
-            maxLength={500}
-            className="w-full h-full resize-none bg-transparent text-sm text-off-white p-4 outline-none placeholder:text-muted leading-relaxed"
-            style={{ fontFamily: "'JetBrains Mono', 'Fira Code', monospace" }}
-          />
-        ) : (
-          <div className="w-full h-full p-4 text-sm text-gray leading-relaxed italic">
-            {opponentTyping ? 'Opponent is crafting their strategy...' : 'Waiting for opponent...'}
-          </div>
+            submitted
+          </motion.span>
         )}
       </div>
 
-      {isOwn && (
-        <div className="flex justify-between text-[10px] text-muted">
-          <span>Press Submit to send your argument</span>
-          <span>{myDraft.length} / 500</span>
-        </div>
-      )}
+      <div
+        className="flex-1 relative rounded-xl border transition-colors overflow-hidden"
+        style={{
+          background: '#111111',
+          borderColor: isEditable ? accentColor + '55' : 'var(--color-border)',
+        }}
+      >
+        {isOwn ? (
+          <>
+            <textarea
+              value={myDraft}
+              onChange={(e) => setMyDraft(e.target.value)}
+              placeholder={
+                !gameStarted
+                  ? 'Game not started yet…'
+                  : roundSubmitted
+                    ? 'Waiting for next round…'
+                    : 'Type your survival strategy…'
+              }
+              maxLength={500}
+              disabled={!isEditable}
+              className="w-full h-full resize-none bg-transparent text-sm text-off-white p-4 outline-none placeholder:text-muted leading-relaxed disabled:cursor-not-allowed"
+              style={{ fontFamily: "'JetBrains Mono', 'Fira Code', monospace" }}
+            />
+            {isEditable && (
+              <span className="absolute bottom-2 right-3 text-[10px] text-muted tabular-nums">
+                {myDraft.length} / 500
+              </span>
+            )}
+          </>
+        ) : (
+          <div className="w-full h-full p-4 flex items-start">
+            {roundSubmitted ? (
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="text-sm text-gray leading-relaxed italic"
+              >
+                Opponent has submitted their argument…
+              </motion.p>
+            ) : gameStarted ? (
+              <div className="flex items-center gap-2">
+                {[0, 1, 2].map((i) => (
+                  <motion.div
+                    key={i}
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{ backgroundColor: accentColor }}
+                    animate={{ opacity: [0.3, 1, 0.3] }}
+                    transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }}
+                  />
+                ))}
+                <span className="text-xs text-gray ml-1">Opponent is thinking…</span>
+              </div>
+            ) : (
+              <p className="text-sm text-muted leading-relaxed italic">
+                Waiting for game to start…
+              </p>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

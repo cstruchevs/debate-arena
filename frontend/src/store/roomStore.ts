@@ -2,17 +2,22 @@ import { create } from 'zustand'
 
 type RoomStatus = 'waiting' | 'active' | 'judging' | 'finished'
 
+interface Player {
+  id: string
+  nickname: string
+}
+
 interface Room {
   id: string
-  topic: string
+  topicId: number
   status: RoomStatus
-  player1: { id: string; nickname: string }
-  player2?: { id: string; nickname: string }
+  player1: Player
+  player2?: Player
 }
 
 interface RoomState {
   room: Room | null
-  pendingInvite: { roomId: string; from: string; topic: string } | null
+  pendingInvite: { roomId: string; from: string; topicId: number } | null
   setRoom: (room: Room) => void
   clearRoom: () => void
   setPendingInvite: (invite: RoomState['pendingInvite']) => void
