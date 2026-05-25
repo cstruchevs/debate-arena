@@ -11,11 +11,15 @@ interface Props {
 export function TextEditor({ nickname, isOwn, gameStarted, roundSubmitted }: Props) {
   const myDraft = useDebateStore((s) => s.myDraft)
   const setMyDraft = useDebateStore((s) => s.setMyDraft)
+  const mySubmittedText = useDebateStore((s) => s.mySubmittedText)
+  const opponentRevealedText = useDebateStore((s) => s.opponentRevealedText)
+  const waitingForVerdict = useDebateStore((s) => s.waitingForVerdict)
+  const countdown = useDebateStore((s) => s.countdown)
 
   const accentColor = isOwn ? '#7c3aed' : '#22c55e'
   const glowColor = isOwn ? 'rgba(124, 58, 237, 0.15)' : 'rgba(34, 197, 94, 0.15)'
 
-  const isEditable = isOwn && gameStarted && !roundSubmitted
+  const isEditable = isOwn && gameStarted && !roundSubmitted && !waitingForVerdict && countdown === null
 
   return (
     <div className="flex flex-col h-full gap-3">
@@ -32,7 +36,7 @@ export function TextEditor({ nickname, isOwn, gameStarted, roundSubmitted }: Pro
             you
           </span>
         )}
-        {!isOwn && roundSubmitted && (
+        {!isOwn && roundSubmitted && !opponentRevealedText && (
           <motion.span
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -52,30 +56,70 @@ export function TextEditor({ nickname, isOwn, gameStarted, roundSubmitted }: Pro
       >
         {isOwn ? (
           <>
-            <textarea
-              value={myDraft}
-              onChange={(e) => setMyDraft(e.target.value)}
-              placeholder={
-                !gameStarted
-                  ? 'Game not started yet…'
-                  : roundSubmitted
-                    ? 'Waiting for next round…'
-                    : 'Type your survival strategy…'
-              }
-              maxLength={500}
-              disabled={!isEditable}
-              className="w-full h-full resize-none bg-transparent text-sm text-off-white p-4 outline-none placeholder:text-muted leading-relaxed disabled:cursor-not-allowed"
-              style={{ fontFamily: "'JetBrains Mono', 'Fira Code', monospace" }}
-            />
-            {isEditable && (
-              <span className="absolute bottom-2 right-3 text-[10px] text-muted tabular-nums">
-                {myDraft.length} / 500
-              </span>
+            {mySubmittedText ? (
+              <div className="w-full h-full p-4 flex flex-col gap-3">
+                <p
+                  className="text-sm text-off-white leading-relaxed flex-1"
+                  style={{ fontFamily: "'JetBrains Mono', 'Fira Code', monospace" }}
+                >
+                  {mySubmittedText}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  {waitingForVerdict ? (
+                    <>
+                      <motion.div
+                        animate={{ opacity: [0.4, 1, 0.4] }}
+                        transition={{ duration: 1, repeat: Infinity }}
+                        className="w-1.5 h-1.5 rounded-full bg-purple"
+                      />
+                      <span className="text-[10px] text-purple">AI judge is thinking…</span>
+                    </>
+                  ) : countdown !== null ? (
+                    <span className="text-[10px] text-green">Argument locked in ✓</span>
+                  ) : (
+                    <>
+                      <span className="text-[10px] text-green">✓</span>
+                      <span className="text-[10px] text-gray">Submitted — waiting for opponent…</span>
+                    </>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
+                <textarea
+                  value={myDraft}
+                  onChange={(e) => setMyDraft(e.target.value)}
+                  placeholder={
+                    !gameStarted
+                      ? 'Game not started yet…'
+                      : 'Type your survival strategy…'
+                  }
+                  maxLength={500}
+                  disabled={!isEditable}
+                  className="w-full h-full resize-none bg-transparent text-sm text-off-white p-4 outline-none placeholder:text-muted leading-relaxed disabled:cursor-not-allowed"
+                  style={{ fontFamily: "'JetBrains Mono', 'Fira Code', monospace" }}
+                />
+                {isEditable && (
+                  <span className="absolute bottom-2 right-3 text-[10px] text-muted tabular-nums">
+                    {myDraft.length} / 500
+                  </span>
+                )}
+              </>
             )}
           </>
         ) : (
-          <div className="w-full h-full p-4 flex items-start">
-            {roundSubmitted ? (
+          <div className="w-full h-full p-4 flex flex-col gap-3">
+            {opponentRevealedText ? (
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.4 }}
+                className="text-sm text-off-white leading-relaxed flex-1"
+                style={{ fontFamily: "'JetBrains Mono', 'Fira Code', monospace" }}
+              >
+                {opponentRevealedText}
+              </motion.p>
+            ) : roundSubmitted ? (
               <motion.p
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}

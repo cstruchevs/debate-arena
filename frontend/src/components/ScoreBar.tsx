@@ -8,8 +8,9 @@ interface Props {
 
 export function ScoreBar({ nickname, score, side }: Props) {
   const isLeft = side === 'left'
-  const color = isLeft ? '#7c3aed' : '#22c55e'
-  const glowColor = isLeft ? 'rgba(124, 58, 237, 0.4)' : 'rgba(34, 197, 94, 0.4)'
+  const isDead = score === 0
+  const color = isDead ? '#ef4444' : isLeft ? '#7c3aed' : '#22c55e'
+  const glowColor = isDead ? 'rgba(239, 68, 68, 0.4)' : isLeft ? 'rgba(124, 58, 237, 0.4)' : 'rgba(34, 197, 94, 0.4)'
 
   return (
     <div className={`flex flex-col gap-1 ${isLeft ? 'items-start' : 'items-end'}`}>

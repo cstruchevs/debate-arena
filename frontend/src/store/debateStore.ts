@@ -1,11 +1,24 @@
 import { create } from 'zustand'
 
-export interface Message {
-  id: string
-  userId: string
-  nickname: string
-  content: string
+export interface VerdictMessage {
+  round: number
+  commentary: string
+  player1Damage: number
+  player2Damage: number
   timestamp: string
+}
+
+export interface RoundVerdictPayload {
+  round: number
+  commentary: string
+  player1Id: string
+  player1Damage: number
+  player1Message: string
+  player2Id: string
+  player2Damage: number
+  player2Message: string
+  nextCondition?: string
+  isLastRound: boolean
 }
 
 interface Score {
@@ -16,83 +29,188 @@ interface Score {
 export const TOTAL_ROUNDS = 5
 
 interface DebateState {
-  messages: Message[]
   scores: Score
   myDraft: string
-  aiVerdict: string | null
+  verdictMessages: VerdictMessage[]
 
   gameStarted: boolean
   currentRound: number
   myRoundSubmitted: boolean
   opponentRoundSubmitted: boolean
-  overriddenTopicId: number | null
+  waitingForVerdict: boolean
 
-  addMessage: (msg: Message) => void
+  mySubmittedText: string | null
+  opponentRevealedText: string | null
+
+  roundConditions: string[]
+  countdown: number | null
+  overriddenTopicId: number | null
+  isKnockout: boolean
+
   setMyDraft: (draft: string) => void
-  setScores: (scores: Score) => void
-  setAiVerdict: (verdict: string) => void
   startGame: () => void
-  submitMyRound: () => void
-  receiveOpponentMessage: () => void
+  submitMyRound: (text: string) => void
+  setOpponentSubmitted: () => void
+  applyVerdict: (verdict: RoundVerdictPayload, isPlayer1: boolean) => void
+  setCountdown: (value: number | null) => void
+  advanceRound: () => void
+  forceEndGame: () => void
+  startNewGame: (topicId: number) => void
   setOverriddenTopic: (id: number) => void
   reset: () => void
 }
 
 export const useDebateStore = create<DebateState>((set) => ({
-  messages: [],
   scores: { player1: 100, player2: 100 },
   myDraft: '',
-  aiVerdict: null,
+  verdictMessages: [],
   gameStarted: false,
   currentRound: 0,
   myRoundSubmitted: false,
   opponentRoundSubmitted: false,
+  waitingForVerdict: false,
+  mySubmittedText: null,
+  opponentRevealedText: null,
+  roundConditions: [],
+  countdown: null,
   overriddenTopicId: null,
+  isKnockout: false,
 
-  addMessage: (msg) => set((s) => ({ messages: [...s.messages, msg] })),
   setMyDraft: (draft) => set({ myDraft: draft }),
-  setScores: (scores) => set({ scores }),
-  setAiVerdict: (verdict) => set({ aiVerdict: verdict }),
 
-  startGame: () => set({
-    gameStarted: true,
-    currentRound: 1,
-    myRoundSubmitted: false,
-    opponentRoundSubmitted: false,
-  }),
+  startGame: () =>
+    set({
+      gameStarted: true,
+      currentRound: 1,
+      myRoundSubmitted: false,
+      opponentRoundSubmitted: false,
+      waitingForVerdict: false,
+      mySubmittedText: null,
+      opponentRevealedText: null,
+      scores: { player1: 100, player2: 100 },
+      verdictMessages: [],
+      roundConditions: [],
+      countdown: null,
+      myDraft: '',
+      isKnockout: false,
+    }),
 
-  submitMyRound: () => set((s) => {
-    if (s.opponentRoundSubmitted) {
-      if (s.currentRound >= TOTAL_ROUNDS) {
-        return { myRoundSubmitted: true, gameStarted: false }
+  submitMyRound: (text) =>
+    set((s) => ({
+      myRoundSubmitted: true,
+      mySubmittedText: text,
+      waitingForVerdict: s.opponentRoundSubmitted,
+      myDraft: '',
+    })),
+
+  setOpponentSubmitted: () =>
+    set((s) => ({
+      opponentRoundSubmitted: true,
+      waitingForVerdict: s.myRoundSubmitted,
+    })),
+
+  applyVerdict: (verdict, isPlayer1) =>
+    set((s) => {
+      const newScores = {
+        player1: Math.max(0, s.scores.player1 - verdict.player1Damage),
+        player2: Math.max(0, s.scores.player2 - verdict.player2Damage),
       }
-      return { myRoundSubmitted: false, opponentRoundSubmitted: false, currentRound: s.currentRound + 1 }
-    }
-    return { myRoundSubmitted: true }
-  }),
-
-  receiveOpponentMessage: () => set((s) => {
-    if (!s.gameStarted) return {}
-    if (s.myRoundSubmitted) {
-      if (s.currentRound >= TOTAL_ROUNDS) {
-        return { opponentRoundSubmitted: true, gameStarted: false }
+      const opponentText = isPlayer1 ? verdict.player2Message : verdict.player1Message
+      const newConditions = verdict.nextCondition
+        ? [...s.roundConditions, verdict.nextCondition]
+        : s.roundConditions
+      const newVerdict: VerdictMessage = {
+        round: verdict.round,
+        commentary: verdict.commentary,
+        player1Damage: verdict.player1Damage,
+        player2Damage: verdict.player2Damage,
+        timestamp: new Date().toISOString(),
       }
-      return { myRoundSubmitted: false, opponentRoundSubmitted: false, currentRound: s.currentRound + 1 }
-    }
-    return { opponentRoundSubmitted: true }
-  }),
+      const isKnockout = newScores.player1 === 0 || newScores.player2 === 0
+
+      if (isKnockout) {
+        return {
+          scores: newScores,
+          opponentRevealedText: opponentText,
+          verdictMessages: [...s.verdictMessages, newVerdict],
+          waitingForVerdict: false,
+          roundConditions: newConditions,
+          countdown: null,
+          gameStarted: false,
+          currentRound: TOTAL_ROUNDS,
+          isKnockout: true,
+        }
+      }
+
+      return {
+        scores: newScores,
+        opponentRevealedText: opponentText,
+        verdictMessages: [...s.verdictMessages, newVerdict],
+        waitingForVerdict: false,
+        roundConditions: newConditions,
+        countdown: verdict.isLastRound ? null : 5,
+        gameStarted: !verdict.isLastRound,
+      }
+    }),
+
+  setCountdown: (value) => set({ countdown: value }),
+
+  advanceRound: () =>
+    set((s) => ({
+      currentRound: s.currentRound + 1,
+      myRoundSubmitted: false,
+      opponentRoundSubmitted: false,
+      waitingForVerdict: false,
+      mySubmittedText: null,
+      opponentRevealedText: null,
+      myDraft: '',
+      countdown: null,
+      gameStarted: true,
+    })),
 
   setOverriddenTopic: (id) => set({ overriddenTopicId: id }),
 
-  reset: () => set({
-    messages: [],
-    scores: { player1: 100, player2: 100 },
-    myDraft: '',
-    aiVerdict: null,
-    gameStarted: false,
-    currentRound: 0,
-    myRoundSubmitted: false,
-    opponentRoundSubmitted: false,
-    overriddenTopicId: null,
-  }),
+  forceEndGame: () =>
+    set({
+      gameStarted: false,
+      currentRound: TOTAL_ROUNDS,
+      countdown: null,
+      waitingForVerdict: false,
+    }),
+
+  startNewGame: (topicId) =>
+    set({
+      scores: { player1: 100, player2: 100 },
+      myDraft: '',
+      verdictMessages: [],
+      gameStarted: false,
+      currentRound: 0,
+      myRoundSubmitted: false,
+      opponentRoundSubmitted: false,
+      waitingForVerdict: false,
+      mySubmittedText: null,
+      opponentRevealedText: null,
+      roundConditions: [],
+      countdown: null,
+      overriddenTopicId: topicId,
+      isKnockout: false,
+    }),
+
+  reset: () =>
+    set({
+      scores: { player1: 100, player2: 100 },
+      myDraft: '',
+      verdictMessages: [],
+      gameStarted: false,
+      currentRound: 0,
+      myRoundSubmitted: false,
+      opponentRoundSubmitted: false,
+      waitingForVerdict: false,
+      mySubmittedText: null,
+      opponentRevealedText: null,
+      roundConditions: [],
+      countdown: null,
+      overriddenTopicId: null,
+      isKnockout: false,
+    }),
 }))

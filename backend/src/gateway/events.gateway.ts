@@ -10,12 +10,11 @@ import {
 } from '@nestjs/websockets';
 import { UseGuards, Logger } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
-import { Subject } from 'rxjs';
 import { WsJwtGuard } from './ws-jwt.guard';
 import { RoomsService } from '../rooms/rooms.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
-// PrismaService extends the generated PrismaClient which exposes .message
+import { DebateService } from '../debate/debate.service';
 
 interface AuthenticatedSocket extends Socket {
   user: { sub: string; nickname: string };
@@ -35,6 +34,17 @@ interface SendMessagePayload {
   content: string;
 }
 
+interface StartGamePayload {
+  roomId: string;
+  scenarioPrompt: string;
+}
+
+interface ChangeTopicPayload {
+  roomId: string;
+  topicId: number;
+  scenarioPrompt?: string;
+}
+
 @WebSocketGateway({
   cors: {
     origin: ['http://localhost:5173', 'http://localhost:5174'],
@@ -48,27 +58,12 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   private readonly logger = new Logger(EventsGateway.name);
 
-  private readonly messageStream$ = new Subject<{
-    roomId: string;
-    userId: string;
-    nickname: string;
-    content: string;
-  }>();
-
   constructor(
     private readonly roomsService: RoomsService,
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
-  ) {
-    this.messageStream$.subscribe((event) => {
-      this.server.to(event.roomId).emit('new-message', {
-        userId: event.userId,
-        nickname: event.nickname,
-        content: event.content,
-        timestamp: new Date().toISOString(),
-      });
-    });
-  }
+    private readonly debateService: DebateService,
+  ) {}
 
   handleConnection(client: AuthenticatedSocket) {
     this.logger.log(`Client connected: ${client.id}`);
@@ -84,7 +79,9 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() payload: InvitePayload,
   ) {
-    const targetUser = await this.usersService.findByNickname(payload.targetNickname);
+    const targetUser = await this.usersService.findByNickname(
+      payload.targetNickname,
+    );
     if (!targetUser) {
       throw new WsException(`User @${payload.targetNickname} not found`);
     }
@@ -133,52 +130,116 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       throw new WsException('Message content cannot be empty');
     }
 
-    const message = await this.prisma.message.create({
-      data: {
-        roomId: payload.roomId,
-        userId: client.user.sub,
-        content: payload.content.trim(),
-      },
-    });
+    const content = payload.content.trim();
 
-    this.messageStream$.next({
-      roomId: payload.roomId,
-      userId: client.user.sub,
-      nickname: client.user.nickname,
-      content: message.content,
-    });
+    // Notify opponent that this player submitted — content stays hidden until verdict
+    client.to(payload.roomId).emit('opponent-submitted');
 
-    return { id: message.id };
+    const bothSubmitted = this.debateService.addMessage(
+      payload.roomId,
+      client.user.sub,
+      client.user.nickname,
+      content,
+    );
+
+    if (bothSubmitted) {
+      const verdict = await this.debateService.evaluateRound(payload.roomId);
+      if (verdict) {
+        this.server.to(payload.roomId).emit('round-verdict', verdict);
+      }
+    }
+
+    return { buffered: true };
   }
 
-  @UseGuards(WsJwtGuard)
   @UseGuards(WsJwtGuard)
   @SubscribeMessage('leave-room')
   async handleLeaveRoom(
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() payload: JoinRoomPayload,
   ) {
-    client.to(payload.roomId).emit('opponent-left', { nickname: client.user.nickname });
+    client
+      .to(payload.roomId)
+      .emit('opponent-left', { nickname: client.user.nickname });
+    this.debateService.clearRoom(payload.roomId);
     await client.leave(payload.roomId);
     return { left: true };
   }
 
   @UseGuards(WsJwtGuard)
   @SubscribeMessage('start-game')
-  handleStartGame(
-    @MessageBody() payload: JoinRoomPayload,
-  ) {
+  async handleStartGame(@MessageBody() payload: StartGamePayload) {
+    const room = await this.prisma.room.findUnique({
+      where: { id: payload.roomId },
+      include: {
+        player1: { select: { id: true, nickname: true } },
+        player2: { select: { id: true, nickname: true } },
+      },
+    });
+
+    if (!room?.player2)
+      throw new WsException('Room not ready — opponent has not joined');
+
+    this.debateService.initRoom(
+      payload.roomId,
+      room.player1.id,
+      room.player1.nickname,
+      room.player2.id,
+      room.player2.nickname,
+      payload.scenarioPrompt,
+    );
+
     this.server.to(payload.roomId).emit('game-started');
     return { started: true };
   }
 
   @UseGuards(WsJwtGuard)
   @SubscribeMessage('change-topic')
-  handleChangeTopic(
-    @MessageBody() payload: { roomId: string; topicId: number },
-  ) {
-    this.server.to(payload.roomId).emit('topic-changed', { topicId: payload.topicId });
+  handleChangeTopic(@MessageBody() payload: ChangeTopicPayload) {
+    if (payload.scenarioPrompt) {
+      this.debateService.updateScenario(payload.roomId, payload.scenarioPrompt);
+    }
+    this.server
+      .to(payload.roomId)
+      .emit('topic-changed', { topicId: payload.topicId });
     return { topicId: payload.topicId };
+  }
+
+  @UseGuards(WsJwtGuard)
+  @SubscribeMessage('request-end-game')
+  handleRequestEndGame(
+    @ConnectedSocket() client: AuthenticatedSocket,
+    @MessageBody() payload: JoinRoomPayload,
+  ) {
+    client.to(payload.roomId).emit('opponent-wants-end-game');
+
+    const bothAgreed = this.debateService.requestEndGame(
+      payload.roomId,
+      client.user.sub,
+    );
+    if (bothAgreed) {
+      this.debateService.clearRoom(payload.roomId);
+      this.server.to(payload.roomId).emit('game-ended');
+    }
+
+    return { requested: true };
+  }
+
+  @UseGuards(WsJwtGuard)
+  @SubscribeMessage('restart-game')
+  handleRestartGame(
+    @MessageBody()
+    payload: {
+      roomId: string;
+      topicId: number;
+      scenarioPrompt: string;
+    },
+  ) {
+    this.debateService.clearRoom(payload.roomId);
+    this.server
+      .to(payload.roomId)
+      .emit('game-restarted', { topicId: payload.topicId });
+    return { restarted: true };
   }
 
   @SubscribeMessage('subscribe-room')
